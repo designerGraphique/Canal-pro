@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>مشغل IPTV للتلفاز</title>
+    <style>
+        :root {
+            --primary-color: #e50914;
+            --bg-color: #000;
+            --sidebar-bg: #1a1a1a;
+            --text-color: #ffffff;
+            --focus-color: #00ffcc; /* Cyan brillant pour le focus TV */
+            --focus-outline: 4px solid var(--focus-color);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            outline: none;
+        }
+
+        /* --- القائمة الجانبية --- */
+        .sidebar {
+            width: 350px;
+            background-color: var(--sidebar-bg);
+            border-left: 2px solid #333;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+            transition: transform 0.3s ease;
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            transform: translateX(100%);
+        }
+
+        .sidebar.open {
+            transform: translateX(0);
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            background-color: #000;
+            border-bottom: 2px solid #333;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+
+        .search-container { padding: 15px; border-bottom: 1px solid #333; }
+
+        .search-input {
+            width: 100%;
+            padding: 15px;
+            border-radius: 8px;
+            border: 2px solid #444;
+            background: #2a2a2a;
+            color: white;
+            font-size: 18px;
+            outline: none;
+            text-align: center;
+        }
+
+        .search-input:focus {
+            border-color: var(--focus-color);
+            box-shadow: 0 0 10px var(--focus-color);
+        }
+
+        .channel-list {
+            flex: 1;
+            overflow-y: auto;
+            list-style: none;
+            padding-top: 10px;
+            padding-bottom: 50px;
+        }
+
+        .channel-item {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #2a2a2a;
+            transition: transform 0.1s, background 0.2s;
+        }
+
+        .channel-item:focus {
+            background-color: #333;
+            outline: none;
+            border-left: 8px solid var(--focus-color);
+            transform: scale(1.02);
+            box-shadow: -5px 0 15px rgba(0, 255, 204, 0.2);
+        }
+
+        .channel-item.active {
+            background-color: rgba(229, 9, 20, 0.3);
+            border-left: 8px solid var(--primary-color);
+        }
+
+        .ch-logo {
+            width: 60px;
+            height: 40px;
+            object-fit: contain;
+            margin-left: 15px;
+            background: transparent;
+            flex-shrink: 0;
+        }
+
+        .ch-name {
+            flex: 1;
+            font-size: 18px;
+            font-weight: 500;
+        }
+
+        /* --- منطقة الفيديو --- */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            width: 100%;
+        }
+
+        .video-container {
+            flex: 1;
+            background-color: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        video { width: 100%; height: 100%; object-fit: contain; }
+
+        .controls-panel {
+            padding: 20px;
+            background-color: rgba(0,0,0,0.8);
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            justify-content: center;
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 50;
+        }
+
+        body.idle .controls-panel { opacity: 0; transition: opacity 1s; }
+        body:not(.idle) .controls-panel { opacity: 1; transition: opacity 0.5s; }
+
+        button {
+            padding: 15px 30px;
+            background-color: var(--primary-color);
+            color: white;
+            border: 2px solid transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 18px;
+            outline: none;
+        }
+
+        button:focus {
+            border-color: var(--focus-color);
+            box-shadow: 0 0 15px var(--focus-color);
+            transform: scale(1.05);
+        }
+
+        .status-msg {
+            color: white;
+            font-size: 1.2em;
+            background: rgba(0,0,0,0.5);
+            padding: 10px 20px;
+            border-radius: 5px;
+        }
+
+        .menu-btn-overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 60;
+            background: rgba(0,0,0,0.6);
+            border: 2px solid #fff;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: white;
+            cursor: pointer;
+            outline: none;
+        }
+        .menu-btn-overlay:focus {
+            border-color: var(--focus-color);
+            box-shadow: 0 0 15px var(--focus-color);
+        }
+
+        @media (max-width: 768px) {
+            .sidebar { width: 85%; }
+            .ch-name { font-size: 16px; }
+            .menu-btn-overlay { width: 50px; height: 50px; }
+        }
+    </style>
+</head>
+<body>
+
+    <button class="menu-btn-overlay" onclick="toggleSidebar()" id="menuBtn">☰</button>
+
+    <div class="main-content">
+        <div class="video-container">
+            <video id="videoPlayer" controls>
+                Le navigateur ne prend pas en charge la vidéo.
+            </video>
+        </div>
+        
+        <div class="controls-panel">
+            <button id="loadBtn" onclick="loadArabicList()">تحميل القنوات</button>
+            <span id="status" class="status-msg">اضغط تحميل</span>
+        </div>
+    </div>
+
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">قائمة القنوات</div>
+        <div class="search-container">
+            <input type="text" id="searchInput" class="search-input" placeholder="ابحث (اكتب وانتظر)" autocomplete="off">
+        </div>
+        <ul class="channel-list" id="channelList"></ul>
+    </div>
+
+    <script>
+        const videoPlayer = document.getElementById('videoPlayer');
+        const channelList = document.getElementById('channelList');
+        const statusMsg = document.getElementById('status');
+        const searchInput = document.getElementById('searchInput');
+        const sidebar = document.getElementById('sidebar');
+        const menuBtn = document.getElementById('menuBtn');
+        const loadBtn = document.getElementById('loadBtn');
+
+        let allChannels = []; 
+        let isSidebarOpen = false;
+        let idleTimer;
+
+        // --- Gestion de l'inactivité ---
+        function resetIdleTimer() {
+            document.body.classList.remove('idle');
+            clearTimeout(idleTimer);
+            idleTimer = setTimeout(() => {
+                document.body.classList.add('idle');
+                if (document.activeElement !== searchInput && !sidebar.contains(document.activeElement)) {
+                    closeSidebar();
+                }
+            }, 5000);
+        }
+        document.addEventListener('mousemove', resetIdleTimer);
+        document.addEventListener('keydown', resetIdleTimer);
+        document.addEventListener('click', resetIdleTimer);
+
+        // --- Gestion Télécommande ---
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Back' || e.keyCode === 461 || e.keyCode === 10009) {
+                if (isSidebarOpen) {
+                    e.preventDefault();
+                    closeSidebar();
+                    loadBtn.focus();
+                }
+            }
+            if (isSidebarOpen && document.activeElement === menuBtn) {
+                if(e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                    closeSidebar();
+                }
+            }
+        });
+
+        function toggleSidebar() {
+            if (isSidebarOpen) closeSidebar();
+            else openSidebar();
+        }
+
+        function openSidebar() {
+            sidebar.classList.add('open');
+            isSidebarOpen = true;
+            if (allChannels.length > 0) {
+                const firstItem = channelList.querySelector('.channel-item');
+                if(firstItem) firstItem.focus();
+            }
+        }
+
+        function closeSidebar() {
+            sidebar.classList.remove('open');
+            isSidebarOpen = false;
+            menuBtn.focus();
+        }
+
+        // --- Chargement et Lecture ---
+        function loadArabicList() {
+            const url = "https://iptv-org.github.io/iptv/languages/ara.m3u";
+            statusMsg.innerText = "جاري التحميل...";
+            
+            fetch(url)
+                .then(response => response.text())
+                .then(data => {
+                    parseM3U(data);
+                    statusMsg.innerText = `${allChannels.length} قناة`;
+                    if(allChannels.length > 0) {
+                        playChannel(0); // Joue la première chaîne
+                        // On n'ouvre pas le menu tout de suite pour voir la vidéo en plein écran
+                    }
+                })
+                .catch(error => {
+                    statusMsg.innerText = "فشل التحميل";
+                });
+        }
+
+        function parseM3U(data) {
+            allChannels = [];
+            const lines = data.split('\n');
+
+            for (let i = 0; i < lines.length; i++) {
+                let line = lines[i].trim();
+                if (line.startsWith('#EXTINF:')) {
+                    const logoMatch = line.match(/tvg-logo="([^"]*)"/);
+                    const logo = logoMatch ? logoMatch[1] : '';
+                    const infoParts = line.split(',');
+                    const name = infoParts[infoParts.length - 1].trim();
+
+                    if (lines[i + 1] && (lines[i + 1].trim().startsWith('http'))) {
+                        allChannels.push({
+                            name: name,
+                            logo: logo,
+                            url: lines[i + 1].trim()
+                        });
+                    }
+                }
+            }
+            renderChannels(allChannels);
+        }
+
+        function renderChannels(channels) {
+            channelList.innerHTML = '';
+            channels.forEach((ch, index) => {
+                const li = document.createElement('li');
+                li.className = 'channel-item';
+                li.tabIndex = 0; 
+                li.setAttribute('role', 'button');
+
+                const imgHtml = ch.logo ? `<img src="${ch.logo}" class="ch-logo" onerror="this.style.display='none'">` : '';
+                li.innerHTML = `${imgHtml}<span class="ch-name">${ch.name}</span>`;
+                
+                // Sélection de la chaîne
+                const selectChannel = () => {
+                    playChannel(index);
+                    closeSidebar();
+                    
+                    // --- ACTIVER PLEIN ÉCRAN ---
+                    // Cela doit être déclenché par une action utilisateur (touche OK)
+                    if (videoPlayer.requestFullscreen) {
+                        videoPlayer.requestFullscreen().catch(err => console.log("Plein écran bloqué:", err));
+                    } else if (videoPlayer.webkitRequestFullscreen) { /* Safari */
+                        videoPlayer.webkitRequestFullscreen();
+                    } else if (videoPlayer.msRequestFullscreen) { /* IE11 */
+                        videoPlayer.msRequestFullscreen();
+                    }
+                };
+
+                li.addEventListener('click', selectChannel);
+                li.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') selectChannel();
+                });
+                
+                channelList.appendChild(li);
+            });
+        }
+
+        function playChannel(index) {
+            if (index < 0 || index >= allChannels.length) return;
+            const ch = allChannels[index];
+            videoPlayer.src = ch.url;
+            videoPlayer.play().catch(e => console.log("Auto-play prevented"));
+            document.title = ch.name;
+            
+            document.querySelectorAll('.channel-item').forEach(el => el.classList.remove('active'));
+        }
+
+        // --- Recherche ---
+        searchInput.addEventListener('input', function() {
+            const query = this.value.toLowerCase();
+            const items = channelList.querySelectorAll('.channel-item');
+            items.forEach(item => {
+                const name = item.querySelector('.ch-name').innerText.toLowerCase();
+                item.style.display = name.includes(query) ? 'flex' : 'none';
+            });
+        });
+
+        resetIdleTimer();
+    </script>
+</body>
+</html>
